@@ -1,0 +1,23 @@
+[oracle]
+user = USUARIO
+password = CONTRASEÑA
+; host:puerto/servicio
+dsn = servidor:1521/ORCL
+; Segundos máximos de espera por consulta
+timeout = 60
+
+[filtros]
+empresa = 001
+almacen = 01
+zona = 01
+
+[panel]
+; Dirección de escucha: 127.0.0.1 = solo local, detrás de nginx (recomendado)
+;                       0.0.0.0   = acceso directo desde la red
+host = 127.0.0.1
+; Puerto web del panel
+port = 5000
+; Segundos entre refrescos automáticos
+refresco = 30
+; true = datos inventados, sin conectar a Oracle
+demo = false

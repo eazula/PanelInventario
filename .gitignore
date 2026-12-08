@@ -1,0 +1,8 @@
+config.ini
+__pycache__/
+.venv/
+logs/
+wheels/
+dist/
+mapa_ubicaciones.xlsx
+sqls.txt

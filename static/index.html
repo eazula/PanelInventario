@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel de Inventario</title>
+<link rel="icon" type="image/png" href="static/dikar-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Estilo corporativo de horas.dikar.es */
+  :root {
+    --naranja: #eb8b2d; --naranja-600: #d97a1c; --naranja-050: #fdf3e8; --naranja-100: #f9e6cf;
+    --carbon: #1b1d21; --carbon-800: #25282d; --carbon-700: #33373d;
+    --tinta: #1b1d21; --gris: #6b7178; --gris-suave: #8b9097; --gris-linea: #e7e9ec;
+    --verde: #1f7a4d; --verde-bg: #e9f5ee; --verde-bd: #bfe2cd;
+    --rojo: #c0392b; --rojo-bg: #fbeae8; --rojo-bd: #f0c6c0;
+    --azul: #2b5ea7; --azul-bg: #eaf1fb; --azul-bd: #cadcf5;
+    --lienzo: #f5f6f8; --sidebar-w: 280px;
+    /* Estados del mapa (validados para daltonismo; "dif" lleva además un punto) */
+    --st-ok: #2e9466; --st-parcial: #eb8b2d; --st-dif: #c0392b; --st-pend: #dfe2e6;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--lienzo);
+         color: var(--tinta); -webkit-font-smoothing: antialiased; font-size: 14px; }
+  h1, h2, h3, h4 { font-family: Montserrat, sans-serif; margin: 0; }
+  .app { display: flex; min-height: 100vh; }
+  [hidden] { display: none !important; }
+
+  /* Barra lateral */
+  .sidebar { width: var(--sidebar-w); flex-shrink: 0; background: var(--carbon); color: #cfd2d6; display: flex;
+             flex-direction: column; position: sticky; top: 0; align-self: flex-start; height: 100vh; }
+  .brand { display: flex; align-items: center; gap: 13px; padding: 22px 22px 20px; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .brand-icon { width: 40px; height: 40px; object-fit: contain; border-radius: 50%; display: block; flex-shrink: 0; }
+  .brand-logo { height: 19px; width: auto; display: block; margin-bottom: 5px; }
+  .brand-sub { font-size: 11.5px; color: #9aa0a6; letter-spacing: .05em; }
+  .side-body { padding: 18px 16px; display: flex; flex-direction: column; gap: 22px; flex: 1; }
+  .nav-list { display: flex; flex-direction: column; gap: 4px; }
+  .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 13px; border-radius: 10px; border: 1px solid transparent;
+              color: #cfd2d6; font-weight: 600; font-size: 14px; text-decoration: none; transition: .15s; }
+  .nav-item svg { width: 18px; height: 18px; stroke: #9aa0a6; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-item:hover { background: var(--carbon-800); color: #fff; }
+  .nav-item.active { background: var(--carbon-800); color: #fff; border-color: #eb8b2d59; }
+  .nav-item.active svg { stroke: var(--naranja); }
+  .nav-badge { margin-left: auto; background: var(--naranja); color: var(--carbon); font-weight: 700; font-size: 12px; min-width: 22px;
+               height: 22px; border-radius: 999px; display: inline-grid; place-items: center; padding: 0 7px; font-variant-numeric: tabular-nums; }
+  .side-h { font-family: Montserrat; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #9aa0a6; margin: 0 6px 10px; }
+  .side-dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 13.5px; margin: 0 6px; }
+  .side-dl dt { color: #9aa0a6; }
+  .side-dl dd { margin: 0; color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  .demo { margin: 0 6px; align-self: flex-start; background: var(--naranja); color: var(--carbon); font-weight: 700; font-size: 11px;
+          letter-spacing: .1em; padding: 3px 9px; border-radius: 999px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; width: 100%; padding: 12px 15px;
+         border-radius: 10px; font-family: Inter; font-weight: 600; font-size: 14px; cursor: pointer; border: 1px solid transparent; transition: .15s; }
+  .btn-outline { background: #ffffff08; color: #e7e9ec; border-color: #ffffff24; }
+  .btn-outline:hover { border-color: var(--naranja); background: #eb8b2d14; }
+  .side-foot { padding: 16px 22px; border-top: 1px solid rgba(255,255,255,.08); font-size: 12px; color: #9aa0a6; }
+
+  /* Contenido */
+  .main { flex: 1; min-width: 0; }
+  .topbar { background: #fff; border-bottom: 1px solid var(--gris-linea); }
+  .topbar-inner { max-width: 1500px; margin: 0 auto; padding: 22px 40px; display: flex; align-items: center;
+                  justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .topbar h1 { font-size: 23px; font-weight: 800; letter-spacing: -.01em; }
+  .topbar .sub { color: var(--gris); font-size: 13.5px; margin-top: 4px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tabs button { border: 1px solid var(--gris-linea); background: #fff; border-radius: 999px; padding: 7px 14px; font: 600 13px Inter;
+                 color: var(--gris); cursor: pointer; transition: .15s; }
+  .tabs button:hover { border-color: var(--gris-suave); }
+  .tabs button.on { background: var(--carbon); border-color: var(--carbon); color: #fff; }
+  .content { max-width: 1500px; margin: 0 auto; padding: 24px 40px 56px; }
+  .error { display: none; background: var(--rojo-bg); border: 1px solid var(--rojo-bd); color: var(--rojo); padding: 12px 16px;
+           border-radius: 12px; margin-bottom: 18px; font-size: 13px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+  .tile { background: #fff; border: 1px solid var(--gris-linea); border-radius: 13px; padding: 16px 18px; }
+  .tile .k { font-size: 12px; color: var(--gris); }
+  .tile .v { font-family: Montserrat; font-weight: 800; font-size: 30px; margin-top: 6px; font-variant-numeric: tabular-nums;
+             display: flex; align-items: baseline; gap: 6px; }
+  .tile .v small { font-size: 14px; font-weight: 600; color: var(--gris-suave); }
+  .tile .t { font-size: 12px; color: var(--gris-suave); margin-top: 5px; line-height: 1.45; }
+  .tile.ko { border-color: var(--rojo-bd); background: var(--rojo-bg); }
+  .tile.ko .v { color: var(--rojo); }
+  .tile.ok .v { color: var(--verde); }
+  .tile.warn { border-color: var(--naranja-100); background: var(--naranja-050); } .tile.warn .v { color: var(--naranja-600); }
+  .bar { height: 8px; background: var(--lienzo); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+  .bar i { display: block; height: 100%; background: var(--naranja); width: 0; transition: width .5s; border-radius: 999px; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 18px; align-items: start; }
+  .card { background: #fff; border: 1px solid var(--gris-linea); border-radius: 12px; overflow: hidden; margin-top: 22px; }
+  .card-head { padding: 14px 20px; border-bottom: 1px solid var(--gris-linea); display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; }
+  .card-head svg.h { width: 18px; height: 18px; stroke: var(--naranja); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .card-head h4 { font-size: 15.5px; font-weight: 700; }
+  .card-head h4.grow { flex: 1 1 auto; }
+  .card-head h4 .pill { margin-left: 6px; vertical-align: 1px; }
+  .card-head .hint { font-size: 12.5px; color: var(--gris-suave); }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+          font-variant-numeric: tabular-nums; font-family: Inter; background: var(--lienzo); color: var(--gris); }
+  .ctl { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--gris); font-weight: 500; }
+  .inp { font: 500 13.5px Inter; color: var(--tinta); background: #fff; border: 1px solid var(--gris-linea); border-radius: 8px; padding: 7px 10px; }
+  .inp:focus { outline: none; border-color: var(--naranja); box-shadow: 0 0 0 3px #eb8b2d1f; }
+  input[type=number].inp { width: 68px; }
+  input[type=search].inp { width: 170px; }
+  .btn-sm { border: 1px solid var(--naranja-100); background: var(--naranja-050); color: var(--naranja-600); border-radius: 8px;
+            padding: 7px 12px; font: 600 12.5px Inter; cursor: pointer; }
+  .btn-sm:hover { background: var(--naranja-100); }
+  .btn-filtro { border: 1px solid var(--gris-linea); background: #fff; border-radius: 8px; padding: 7px 12px; font: 600 12.5px Inter;
+                color: var(--gris); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-filtro:hover { border-color: var(--gris-suave); }
+  .btn-filtro.on { border-color: var(--naranja); color: var(--naranja-600); background: var(--naranja-050); }
+  .btn-filtro::after { content: "▾"; font-size: 10px; }
+  .btn-filtro[aria-expanded="true"]::after { content: "▴"; }
+
+  /* Filtro de ubicaciones (grandes diferencias) */
+  .filtro-ubi { padding: 14px 20px 16px; border-bottom: 1px solid var(--gris-linea); background: var(--lienzo);
+                display: flex; flex-direction: column; gap: 14px; }
+  .filtro-ubi .fh { font-family: Montserrat; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--gris-suave); margin-bottom: 7px; }
+  .pas-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pas-chips button { border: 1px solid var(--gris-linea); background: #fff; border-radius: 999px; padding: 5px 12px;
+                      font: 700 12.5px Montserrat; color: var(--gris); cursor: pointer; transition: .15s; }
+  .pas-chips button:hover { border-color: var(--gris-suave); }
+  .pas-chips button.on { background: var(--carbon); border-color: var(--carbon); color: #fff; }
+  .pas-chips button.off { background: var(--rojo-bg); border-color: var(--rojo-bd); color: var(--rojo); text-decoration: line-through; }
+  .filtro-ubi .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .filtro-ubi .cols { grid-template-columns: 1fr; } }
+  .filtro-ubi .fh.ko { color: var(--rojo); }
+  .quitar { border: 0; background: transparent; color: var(--gris-suave); cursor: pointer; font-size: 17px; line-height: 1;
+            padding: 1px 6px; margin: 0 6px 0 -8px; border-radius: 6px; vertical-align: 1px; }
+  tbody tr:hover .quitar { color: var(--gris); }
+  table.detalle .quitar:hover, table.detalle .quitar:focus-visible { color: var(--rojo); background: var(--rojo-bg); outline: none; }
+  .filtro-ubi textarea.inp { width: 100%; min-height: 58px; resize: vertical; font: 600 13px Montserrat; }
+  .filtro-ubi .ayuda { font-size: 12px; color: var(--gris-suave); line-height: 1.5; margin-top: 6px; }
+  .filtro-ubi .ayuda b { color: var(--gris); font-family: Montserrat; }
+  .filtro-ubi .acc { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .filtro-ubi .acc .res { font-size: 12.5px; color: var(--gris); margin-right: auto; }
+
+  .scroll { max-height: calc(100vh - 340px); min-height: 320px; overflow: auto; }
+  table.detalle { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  table.detalle th { position: sticky; top: 0; z-index: 1; background: var(--lienzo); text-align: left; padding: 12px 16px; font-weight: 600;
+                     color: var(--gris); font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase;
+                     border-bottom: 1px solid var(--gris-linea); white-space: nowrap; }
+  table.detalle th[data-k] { cursor: pointer; user-select: none; }
+  table.detalle th[data-k]:hover { color: var(--tinta); }
+  table.detalle th[data-dir] { color: var(--naranja-600); }
+  table.detalle th[data-dir="asc"]::after { content: " ▲"; } table.detalle th[data-dir="desc"]::after { content: " ▼"; }
+  table.detalle td { padding: 12px 16px; border-bottom: 1px solid #f1f2f4; white-space: nowrap; color: #2c2f34; }
+  table.detalle th.r, table.detalle td.r { text-align: right; }
+  table.detalle tbody tr:hover { background: #fafbfc; }
+  table.detalle.clic tbody tr { cursor: pointer; }
+  table.detalle tbody tr.sel { background: var(--naranja-050); }
+  .ubi { font-family: Montserrat; font-weight: 700; }
+  td.art { cursor: help; }
+  .tag { display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .tag.falta, .tag.ko { background: var(--rojo-bg); color: var(--rojo); }
+  .tag.sobra { background: var(--azul-bg); color: var(--azul); }
+  .tag.nuevo, .tag.warn { background: var(--naranja-050); color: var(--naranja-600); }
+  .tag.ok { background: var(--verde-bg); color: var(--verde); }
+  .tag.pend { background: var(--lienzo); color: var(--gris); }
+  .neg { color: var(--rojo); font-weight: 600; } .pos { color: var(--azul); font-weight: 600; }
+  .vacio { color: var(--gris-suave); text-align: center; padding: 30px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; padding: 16px 20px 20px; }
+  .chip { border: 1px solid var(--gris-linea); background: #fff; border-radius: 999px; padding: 5px 12px;
+          font: 700 13px Montserrat; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 7px; }
+  .grupo { width: 100%; font-family: Montserrat; font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+           color: var(--gris-suave); margin: 12px 0 2px; }
+  .grupo:first-child { margin-top: 0; }
+
+  /* Mapa: celdas de estado */
+  .legend { margin-left: auto; display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--gris); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .sw { width: 13px; height: 13px; border-radius: 3px; display: inline-block; position: relative; flex-shrink: 0; }
+  .s-ok { background: var(--st-ok); } .s-parcial { background: var(--st-parcial); } .s-pend { background: var(--st-pend); }
+  .s-dif { background: var(--st-dif); }
+  .s-dif::after { content: ""; position: absolute; inset: 0; margin: auto; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
+  .s-vacio { background: transparent; }
+  .s-fuera { background: var(--lienzo); box-shadow: inset 0 0 0 1px var(--gris-linea); }
+  .hueco.fuera { background: var(--lienzo); color: var(--gris-suave); }
+
+  .plano { padding: 14px 20px 18px; overflow-x: auto; }
+  .plano-in { min-width: 1020px; }
+  .fila, .eje { display: grid; grid-template-columns: 104px 1fr 92px; align-items: center; gap: 12px; }
+  .fila { padding: 3px 0; border-radius: 8px; }
+  .fila.sel { background: var(--naranja-050); }
+  .fila .lbl { font: 700 13px Montserrat; cursor: pointer; padding-left: 6px; }
+  .fila .lbl small { display: block; white-space: nowrap; font: 500 11px Inter; color: var(--gris-suave); }
+  .fila .res { font-size: 12px; color: var(--gris); text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums; }
+  .fila .res b { color: var(--tinta); font-family: Montserrat; font-size: 13px; }
+  .celdas { display: grid; gap: 2px; }
+  .celdas .sw { width: 100%; height: 22px; border-radius: 3px; cursor: pointer; transition: opacity .15s, transform .1s; }
+  .celdas .sw.s-vacio { cursor: default; }
+  .celdas .sw:not(.s-vacio):hover { transform: scaleY(1.15); box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--tinta); z-index: 2; }
+  .celdas .sw.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--carbon); z-index: 1; }
+  .plano[data-ver="pend"] .sw:not(.s-pend):not(.s-parcial):not(.s-vacio),
+  .plano[data-ver="dif"] .sw:not(.s-dif):not(.s-vacio) { opacity: .15; }
+  .eje { margin-bottom: 4px; }
+  .eje .celdas span { font-size: 10.5px; color: var(--gris-suave); font-variant-numeric: tabular-nums; }
+
+  .alzado { padding: 18px 20px 20px; }
+  .alzado-meta { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--gris); margin-bottom: 16px; }
+  .alzado-meta b { color: var(--tinta); font-family: Montserrat; }
+  .rack { display: flex; flex-direction: column; gap: 6px; border-left: 3px solid var(--carbon); border-right: 3px solid var(--carbon); padding: 0 8px; }
+  .nivel { display: grid; grid-template-columns: 70px 1fr; gap: 10px; align-items: stretch; border-bottom: 3px solid var(--carbon); padding: 4px 0 6px; }
+  .nivel .n { white-space: nowrap; font: 700 11px Montserrat; color: var(--gris-suave); letter-spacing: .08em; text-transform: uppercase; align-self: center; }
+  .huecos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  .hueco { border: 1px solid var(--gris-linea); border-radius: 9px; padding: 8px 10px; font-size: 12px; background: #fff; display: flex; flex-direction: column; gap: 3px; }
+  .hueco .c { font: 700 12.5px Montserrat; display: flex; align-items: center; gap: 7px; }
+  .hueco .d { color: var(--gris); font-variant-numeric: tabular-nums; }
+  .hueco .d.ko { color: var(--rojo); font-weight: 600; }
+  .hueco.dif { border-color: var(--rojo-bd); background: var(--rojo-bg); }
+  .hueco.ok { border-color: var(--verde-bd); background: var(--verde-bg); }
+  .hueco.pend { border-style: dashed; }
+  .mini { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .mini .bar { width: 90px; height: 7px; margin: 0; display: flex; gap: 1px; }
+  .mini .bar i { border-radius: 0; transition: none; }
+
+  .tip { position: fixed; pointer-events: none; background: var(--carbon); color: #fff; border-radius: 10px; padding: 10px 12px;
+         font-size: 12.5px; line-height: 1.5; z-index: 50; display: none; min-width: 190px; box-shadow: 0 8px 24px #0003; }
+  .tip b { font-family: Montserrat; }
+  .tip .row { display: flex; align-items: center; gap: 8px; color: #cfd2d6; }
+  .tip .row em { margin-left: auto; font-style: normal; color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 1250px) { .grid, .grid2 { grid-template-columns: 1fr; } .scroll { max-height: 70vh; } }
+  @media (max-width: 820px) {
+    .app { flex-direction: column; }
+    .sidebar { width: 100%; position: static; height: auto; }
+    .side-foot { display: none; }
+    .content, .topbar-inner { padding-left: 16px; padding-right: 16px; }
+    input[type=search].inp { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="brand-icon" src="static/dikar-icon.png" alt="">
+      <div>
+        <img class="brand-logo" src="static/dikar-logo-white.png" alt="Dikar">
+        <div class="brand-sub">Panel de Inventario</div>
+      </div>
+    </div>
+    <div class="side-body">
+      <nav class="nav-list">
+        <a class="nav-item active" href="#resumen" data-vista="resumen">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          Resumen
+        </a>
+        <a class="nav-item" href="#mapa" data-vista="mapa">
+          <svg viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8M7 17h10"/></svg>
+          Mapa del almacén <span class="nav-badge" id="nav-pend">—</span>
+        </a>
+      </nav>
+      <span class="demo" id="demo" hidden>MODO DEMO</span>
+      <div>
+        <div class="side-h">Ámbito</div>
+        <dl class="side-dl">
+          <dt>Empresa</dt><dd id="f-empresa">—</dd>
+          <dt>Almacén</dt><dd id="f-almacen">—</dd>
+          <dt>Zona</dt><dd id="f-zona">—</dd>
+        </dl>
+      </div>
+      <div>
+        <div class="side-h">Datos</div>
+        <dl class="side-dl">
+          <dt>Actualizado</dt><dd id="actualizado">—</dd>
+          <dt>Próximo refresco</dt><dd><span id="cuenta">—</span> s</dd>
+        </dl>
+      </div>
+      <button class="btn btn-outline" id="refrescar" type="button">Refrescar ahora</button>
+    </div>
+    <div class="side-foot">Se actualiza automáticamente desde Oracle</div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <h1 id="titulo">Seguimiento del inventario</h1>
+          <div class="sub" id="subtitulo">Diferencias con el stock original y ubicaciones pendientes de contar</div>
+        </div>
+        <div class="tabs" id="tabs" hidden>
+          <button type="button" class="on" data-ver="todo">Todo</button>
+          <button type="button" data-ver="pend">Solo pendientes</button>
+          <button type="button" data-ver="dif">Solo diferencias</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="error" id="error"></div>
+
+      <!-- ============ Vista Resumen ============ -->
+      <div id="v-resumen">
+        <div class="tiles">
+          <div class="tile">
+            <div class="k">Avance del inventario</div>
+            <div class="v" id="k-avance">—</div>
+            <div class="bar"><i id="k-avance-bar"></i></div>
+            <div class="t" id="k-avance-sub"></div>
+          </div>
+          <div class="tile" id="t-pend">
+            <div class="k">Ubicaciones pendientes</div>
+            <div class="v" id="k-pend">—</div>
+            <div class="t">sin ninguna línea inventariada</div>
+          </div>
+          <div class="tile" id="t-dif">
+            <div class="k">Líneas con gran diferencia</div>
+            <div class="v" id="k-dif">—</div>
+            <div class="t" id="k-dif-sub"></div>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="card">
+            <div class="card-head">
+              <svg class="h" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+              <h4 class="grow">Grandes diferencias <span class="pill" id="dif-count">0</span></h4>
+              <label class="ctl">Umbral ±<input class="inp" type="number" id="umbral" min="0" step="1" value="20">%</label>
+              <label class="ctl">Mín. uds.<input class="inp" type="number" id="minuds" min="0" step="1" value="1"></label>
+              <input class="inp" type="search" id="buscar-dif" placeholder="Ubicación o artículo">
+              <button class="btn-filtro" type="button" id="btn-ubi" aria-expanded="false" aria-controls="filtro-ubi">Ubicaciones <span id="ubi-resumen">· todas</span></button>
+              <button class="btn-sm" type="button" id="csv-dif">Exportar CSV</button>
+            </div>
+            <div class="filtro-ubi" id="filtro-ubi" hidden>
+              <div>
+                <div class="fh">Pasillos</div>
+                <div class="pas-chips" id="pas-chips"></div>
+                <div class="ayuda">Pulsa un pasillo: 1 vez = <b>ver solo ese</b> · 2 veces = <b>quitarlo</b> (tachado en rojo) · 3 veces = como estaba.</div>
+              </div>
+              <div class="cols">
+                <div>
+                  <div class="fh">Ver solo estas ubicaciones</div>
+                  <textarea class="inp" id="ubi-texto" rows="2" placeholder="030030200, 01*, 050010100-050200500"></textarea>
+                </div>
+                <div>
+                  <div class="fh ko">Quitar estas ubicaciones</div>
+                  <textarea class="inp" id="ubi-quitar" rows="2" placeholder="BLISTER, LINEA*, 090010100-090200500"></textarea>
+                </div>
+              </div>
+              <div class="ayuda">Separa con comas o saltos de línea · <b>01*</b> = las que empiezan por 01 ·
+                <b>050010100-050200500</b> = desde-hasta · también puedes quitar una ubicación con la <b>×</b> de su fila.
+                Todos los filtros se aplican a la vez.</div>
+              <div class="acc">
+                <span class="res" id="ubi-res"></span>
+                <button class="btn-sm" type="button" id="ubi-limpiar">Quitar filtro</button>
+              </div>
+            </div>
+            <div class="scroll">
+              <table class="detalle">
+                <thead><tr>
+                  <th data-k="ubicacion">Ubicación</th>
+                  <th data-k="articulo">Artículo</th>
+                  <th data-k="stock_original" class="r">Stock orig.</th>
+                  <th data-k="canti_invent" class="r">Inventario</th>
+                  <th data-k="diferencia" class="r">Dif.</th>
+                  <th data-k="desv" class="r" data-dir="desc">Desv. %</th>
+                  <th data-k="tipo">Tipo</th>
+                </tr></thead>
+                <tbody id="tb-dif"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <svg class="h" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <h4 class="grow">No inventariadas <span class="pill" id="pend-count">0</span></h4>
+              <input class="inp" type="search" id="buscar-pend" placeholder="Buscar ubicación">
+              <button class="btn-sm" type="button" id="csv-pend">Exportar CSV</button>
+            </div>
+            <div class="scroll"><div class="chips" id="chips"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ Vista Mapa ============ -->
+      <div id="v-mapa" hidden>
+        <div class="tiles">
+          <div class="tile"><div class="k">Pasillos terminados</div><div class="v" id="m-term">—</div><div class="t" id="m-term-t"></div></div>
+          <div class="tile warn"><div class="k">Pasillo con más pendientes</div><div class="v" id="m-peor">—</div><div class="t" id="m-peor-t"></div></div>
+          <div class="tile"><div class="k">Ubicaciones pendientes</div><div class="v" id="m-pend">—</div><div class="t" id="m-pend-t"></div></div>
+          <div class="tile ko"><div class="k">Posiciones con gran diferencia</div><div class="v" id="m-dif">—</div><div class="t" id="m-dif-t"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <svg class="h" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8M7 17h10"/></svg>
+            <h4>Planta por pasillos</h4>
+            <span class="hint">cada celda es una profundidad del pasillo (todas sus alturas)</span>
+            <div class="legend">
+              <span><i class="sw s-ok"></i>Contada</span>
+              <span><i class="sw s-parcial"></i>A medias</span>
+              <span><i class="sw s-dif"></i>Con gran diferencia</span>
+              <span><i class="sw s-pend"></i>Pendiente</span>
+              <span><i class="sw s-fuera"></i>Fuera del inventario</span>
+            </div>
+          </div>
+          <div class="plano" id="plano" data-ver="todo"><div class="plano-in" id="plano-in"></div></div>
+        </div>
+
+        <div class="grid2">
+          <div class="card">
+            <div class="card-head">
+              <svg class="h" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <h4>Dónde mandar equipos</h4>
+              <span class="hint">ordenado por pendientes</span>
+            </div>
+            <table class="detalle clic">
+              <thead><tr><th>Pasillo</th><th class="r">Ubic.</th><th class="r">Pend.</th><th class="r">Dif.</th><th class="r">Avance</th><th>Estado</th></tr></thead>
+              <tbody id="tb-pas"></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <svg class="h" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="1"/><path d="M4 8h16M4 14h16"/></svg>
+              <h4 id="alz-tit">Alzado</h4>
+            </div>
+            <div class="alzado" id="alzado"><div class="vacio">Pulsa una celda del plano para ver su alzado</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <svg class="h" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <h4>Ubicaciones sin posición en el plano</h4>
+            <span class="hint">sin profundidad en ubicaciones_mapa (líneas, zonas especiales…)</span>
+          </div>
+          <div class="chips" id="especiales"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => n == null ? "—" : Number(n).toLocaleString("es-ES", { maximumFractionDigits: 2 });
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+let datos = null, posiciones = null, refresco = 30, cuenta = 0;
+let orden = { k: "desv", dir: "desc" };
+let vista = "resumen", sel = null;   // sel = { p, c } columna elegida en el mapa
+
+// Filtro de ubicaciones de "Grandes diferencias": pasillos marcados + lista de códigos/patrones
+// (incluir y quitar; si hay varios, se aplican todos a la vez)
+const FILTRO_VACIO = () => ({ pasillos: [], quitarPasillos: [], texto: "", quitar: "" });
+let filtroUbi = FILTRO_VACIO(), reglasUbi = [], reglasQuitar = [];
+
+// Recordar ajustes del usuario en este navegador
+try {
+  const g = JSON.parse(localStorage.getItem("panelInv") || "{}");
+  if (g.umbral != null) $("umbral").value = g.umbral;
+  if (g.minuds != null) $("minuds").value = g.minuds;
+  if (g.filtroUbi) filtroUbi = { ...FILTRO_VACIO(), ...g.filtroUbi };
+} catch {}
+function guardar() {
+  try { localStorage.setItem("panelInv", JSON.stringify({ umbral: $("umbral").value, minuds: $("minuds").value, filtroUbi })); } catch {}
+}
+
+// Clasifica cada línea y calcula su desviación respecto al stock original
+function preparar(d) {
+  const stock = Number(d.stock_original) || 0, cant = Number(d.canti_invent) || 0;
+  let desv, tipo;
+  if (stock === 0) { desv = cant === 0 ? 0 : Infinity; tipo = cant > 0 ? "nuevo" : ""; }
+  else { desv = (cant - stock) * 100 / Math.abs(stock); tipo = cant < stock ? "falta" : cant > stock ? "sobra" : ""; }
+  return { ...d, stock_original: stock, canti_invent: cant, diferencia: cant - stock, desv, tipo };
+}
+
+// ¿La línea supera el umbral configurado? (se usa en la tabla y en el mapa)
+function esGrande(d) {
+  const umbral = Number($("umbral").value) || 0, minuds = Number($("minuds").value) || 0;
+  return d.tipo && Math.abs(d.desv) >= umbral && Math.abs(d.diferencia) >= minuds;
+}
+
+/* ================= Resumen ================= */
+
+const SIN_PASILLO = "—";
+const cmpUbi = (a, b) => a.localeCompare(b, "es", { numeric: true });
+const pasilloDe = u => posiciones?.[u]?.p || SIN_PASILLO;
+
+// Convierte "030030200, 01*, 050010100-050200500" en una lista de comprobaciones
+function compilarReglas(texto) {
+  return texto.split(/[,;\n]+/).map(t => t.trim().toUpperCase()).filter(Boolean).map(t => {
+    if (t.includes("*")) {
+      const re = new RegExp("^" + t.split("*").map(s => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$");
+      return u => re.test(u);
+    }
+    const m = t.match(/^(.+?)\s*-\s*(.+)$/);
+    if (m) {
+      const [desde, hasta] = [m[1], m[2]].sort(cmpUbi);
+      return u => cmpUbi(u, desde) >= 0 && cmpUbi(u, hasta) <= 0;
+    }
+    return u => u === t;
+  });
+}
+function compilarFiltroUbi() {
+  reglasUbi = compilarReglas(filtroUbi.texto);
+  reglasQuitar = compilarReglas(filtroUbi.quitar);
+  $("ubi-texto").value = filtroUbi.texto;
+  $("ubi-quitar").value = filtroUbi.quitar;
+}
+compilarFiltroUbi();
+
+const filtroUbiActivo = () =>
+  filtroUbi.pasillos.length > 0 || filtroUbi.quitarPasillos.length > 0 || reglasUbi.length > 0 || reglasQuitar.length > 0;
+function pasaFiltroUbi(d) {
+  const p = pasilloDe(d.ubicacion), u = String(d.ubicacion).toUpperCase();
+  if (filtroUbi.pasillos.length && !filtroUbi.pasillos.includes(p)) return false;
+  if (filtroUbi.quitarPasillos.includes(p)) return false;
+  if (reglasUbi.length && !reglasUbi.some(f => f(u))) return false;
+  return !reglasQuitar.some(f => f(u));
+}
+
+function pintarFiltroUbi() {
+  const pas = new Set(Object.values(posiciones || {}).map(x => x.p).filter(Boolean));
+  datos.diferencias.forEach(d => pas.add(pasilloDe(d.ubicacion)));
+  pas.add(SIN_PASILLO);
+  $("pas-chips").innerHTML = [...pas].sort((a, b) => (a === SIN_PASILLO) - (b === SIN_PASILLO) || cmpUbi(a, b)).map(p => {
+    const est = filtroUbi.pasillos.includes(p) ? "on" : filtroUbi.quitarPasillos.includes(p) ? "off" : "";
+    const nombre = p === SIN_PASILLO ? "Sin pasillo" : esc(p);
+    const titulo = est === "on" ? "Solo este pasillo" : est === "off" ? "Pasillo quitado" : "Todos";
+    return `<button type="button" data-p="${esc(p)}" class="${est}" title="${titulo}">${nombre}</button>`;
+  }).join("");
+  const s = n => (n > 1 ? "s" : "");
+  const partes = [];
+  if (filtroUbi.pasillos.length) partes.push(`${filtroUbi.pasillos.length} pasillo${s(filtroUbi.pasillos.length)}`);
+  if (reglasUbi.length) partes.push(`${reglasUbi.length} código${s(reglasUbi.length)}`);
+  const quitados = filtroUbi.quitarPasillos.length + reglasQuitar.length;
+  if (quitados) partes.push(`quita ${quitados}`);
+  $("ubi-resumen").textContent = partes.length ? "· " + partes.join(" + ") : "· todas";
+  $("btn-ubi").classList.toggle("on", filtroUbiActivo());
+}
+
+function filasDif() {
+  const q = $("buscar-dif").value.trim().toLowerCase();
+  return datos.diferencias
+    .filter(esGrande)
+    .filter(pasaFiltroUbi)
+    .filter(d => !q || String(d.ubicacion).toLowerCase().includes(q) || String(d.articulo).toLowerCase().includes(q))
+    .sort((a, b) => {
+      let x = a[orden.k], y = b[orden.k];
+      if (orden.k === "desv") { x = Math.abs(x); y = Math.abs(y); }
+      const r = typeof x === "number" ? (x > y) - (x < y) : String(x ?? "").localeCompare(String(y ?? ""), "es", { numeric: true });
+      return orden.dir === "asc" ? r : -r;
+    });
+}
+
+function pintarDif() {
+  const filas = filasDif();
+  // El indicador superior cuenta todas las grandes diferencias; la tabla, solo las filtradas
+  const grandes = datos.diferencias.filter(esGrande).length;
+  pintarFiltroUbi();
+  $("ubi-res").textContent = filtroUbiActivo()
+    ? `Se muestran ${fmt(filas.length)} de ${fmt(grandes)} líneas con gran diferencia`
+    : "Sin filtro: se muestran todas las ubicaciones";
+  $("dif-count").textContent = fmt(filas.length);
+  $("k-dif").textContent = fmt(grandes);
+  $("t-dif").classList.toggle("ko", grandes > 0);
+  const conDif = datos.diferencias.filter(d => d.tipo).length;
+  $("k-dif-sub").textContent = `de ${fmt(conDif)} líneas con alguna diferencia (${fmt(datos.diferencias.length)} inventariadas)`;
+  const etiquetas = { falta: "Falta", sobra: "Sobra", nuevo: "Sin stock previo" };
+  $("tb-dif").innerHTML = filas.length ? filas.slice(0, 1000).map(d => `
+    <tr>
+      <td class="ubi"><button class="quitar" type="button" data-u="${esc(d.ubicacion)}" title="Quitar ${esc(d.ubicacion)} de la tabla" aria-label="Quitar ${esc(d.ubicacion)}">×</button>${esc(d.ubicacion)}</td>
+      <td class="art" title="${esc(d.descripcion || "Sin descripción")}">${esc(d.articulo)}</td>
+      <td class="r">${fmt(d.stock_original)}</td>
+      <td class="r">${fmt(d.canti_invent)}</td>
+      <td class="r ${d.diferencia < 0 ? "neg" : "pos"}">${d.diferencia > 0 ? "+" : ""}${fmt(d.diferencia)}</td>
+      <td class="r ${d.desv < 0 ? "neg" : "pos"}">${isFinite(d.desv) ? (d.desv > 0 ? "+" : "") + fmt(d.desv) + "%" : "∞"}</td>
+      <td><span class="tag ${d.tipo}">${etiquetas[d.tipo]}</span></td>
+    </tr>`).join("") + (filas.length > 1000 ? `<tr><td colspan="7" class="vacio">Se muestran las 1.000 primeras de ${fmt(filas.length)} líneas · usa el buscador o exporta a CSV</td></tr>` : "")
+    : `<tr><td colspan="7" class="vacio">${filtroUbiActivo() ? "Ninguna línea de las ubicaciones filtradas supera el umbral" : "Ninguna línea supera el umbral"}</td></tr>`;
+  document.querySelectorAll("th[data-k]").forEach(th => {
+    if (th.dataset.k === orden.k) th.dataset.dir = orden.dir; else delete th.dataset.dir;
+  });
+}
+
+function pintarPend() {
+  const q = $("buscar-pend").value.trim().toLowerCase();
+  const ubis = datos.pendientes.map(p => String(p.numero_ubicacion))
+    .filter(u => !q || u.toLowerCase().includes(q))
+    .sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+  $("pend-count").textContent = fmt(ubis.length);
+  if (!ubis.length) { $("chips").innerHTML = `<div class="vacio" style="width:100%">${q ? "Sin coincidencias" : "No hay ubicaciones pendientes"}</div>`; return; }
+  // Con mapa: agrupar por pasillo real; sin mapa: por el prefijo no numérico si lo hay
+  let html = "", grupo = null;
+  const SIN = "Sin posición en el mapa (bloqueadas o sin pasillo)";
+  const grupoDe = u => !posiciones ? (u.match(/^\D+/) || [""])[0] : posiciones[u]?.p ? "Pasillo " + posiciones[u].p : SIN;
+  if (posiciones) ubis.sort((a, b) => (grupoDe(a) === SIN) - (grupoDe(b) === SIN) || grupoDe(a).localeCompare(grupoDe(b), "es", { numeric: true }));
+  for (const u of ubis) {
+    const g = grupoDe(u);
+    if (g && g !== grupo) { html += `<div class="grupo">${esc(g)}</div>`; grupo = g; }
+    html += `<span class="chip">${esc(u)}</span>`;
+  }
+  $("chips").innerHTML = html;
+}
+
+function pintarKpis() {
+  const total = Number(datos.total_ubicaciones) || 0, pend = datos.pendientes.length;
+  const hechas = Math.max(total - pend, 0), pct = total ? hechas * 100 / total : 0;
+  $("k-avance").textContent = fmt(pct.toFixed(1)) + "%";
+  $("k-avance-bar").style.width = pct + "%";
+  $("k-avance-sub").textContent = `${fmt(hechas)} de ${fmt(total)} ubicaciones`;
+  $("k-pend").textContent = fmt(pend);
+  $("t-pend").classList.toggle("ok", total > 0 && pend === 0);
+  $("nav-pend").textContent = fmt(pend);
+}
+
+/* ================= Mapa ================= */
+
+const ETQ = { ok: "Contada", parcial: "A medias", dif: "Con gran diferencia", pend: "Pendiente", fuera: "Fuera del inventario" };
+const pad = (v, n) => String(v).padStart(n, "0");
+let modelo = null;   // pasillos construidos en el último pintado
+
+function estadoCol(us) {
+  us = us.filter(x => x.st !== "fuera");
+  if (!us.length) return "fuera";
+  if (us.some(x => x.st === "dif")) return "dif";
+  const pend = us.filter(x => x.st === "pend").length;
+  return pend === 0 ? "ok" : pend === us.length ? "pend" : "parcial";
+}
+
+// Une el estado de cada ubicación (pendiente / contada / con diferencia) con su posición física
+function construirModelo() {
+  const estado = {}, lineas = {};
+  for (const p of datos.pendientes) estado[p.numero_ubicacion] = "pend";
+  for (const d of datos.diferencias) {
+    (lineas[d.ubicacion] ??= []).push(d);
+    estado[d.ubicacion] = estado[d.ubicacion] === "dif" || esGrande(d) ? "dif" : "ok";
+  }
+  // Se dibuja todo el almacén; lo que no está en el inventario queda como "fuera"
+  const pasillos = {}, especiales = [];
+  for (const u of new Set([...Object.keys(posiciones), ...Object.keys(estado)])) {
+    const pos = posiciones[u], st = estado[u] ?? "fuera";
+    const x = { u, st, n: pos?.n, lineas: lineas[u] || [] };
+    if (!pos || pos.c == null) { if (st !== "fuera") especiales.push({ ...x, p: pos?.p }); continue; }
+    const P = (pasillos[pos.p] ??= { id: pos.p, cols: {}, total: 0, pend: 0, dif: 0 });
+    (P.cols[pos.c] ??= []).push(x);
+    if (st !== "fuera") { P.total++; if (st === "pend") P.pend++; if (st === "dif") P.dif++; }
+  }
+  const todos = Object.values(pasillos).sort((a, b) => a.id.localeCompare(b.id, "es", { numeric: true }));
+  const lista = todos.filter(P => P.total);   // pasillos con ubicaciones del inventario
+  // Escala fija: todas las profundidades del almacén, aunque aún no haya datos en ellas
+  const cols = Object.values(posiciones).map(x => x.c).filter(c => c != null);
+  return { pasillos, todos, lista, especiales, cMin: cols.length ? Math.min(...cols) : 1, cMax: cols.length ? Math.max(...cols) : 1 };
+}
+
+function pintarMapa() {
+  if (!posiciones) return;
+  modelo = construirModelo();
+  const { todos, lista, especiales, cMin, cMax } = modelo;
+  const ncol = cMax - cMin + 1, tpl = `grid-template-columns: repeat(${ncol}, 1fr)`;
+
+  // KPIs
+  const total = lista.reduce((s, P) => s + P.total, 0), pend = lista.reduce((s, P) => s + P.pend, 0);
+  const peor = [...lista].sort((a, b) => b.pend - a.pend)[0];
+  let colsDif = 0; lista.forEach(P => Object.values(P.cols).forEach(us => estadoCol(us) === "dif" && colsDif++));
+  $("m-term").innerHTML = `${lista.filter(P => P.pend === 0).length}<small>/ ${lista.length}</small>`;
+  $("m-term-t").textContent = `${lista.filter(P => P.pend && P.pend < P.total).length} en curso · ${lista.filter(P => P.pend === P.total).length} sin empezar`;
+  $("m-peor").innerHTML = peor && peor.pend ? `${esc(peor.id)}<small>· ${fmt(peor.pend)} pend.</small>` : "—";
+  $("m-peor-t").textContent = peor && peor.pend ? `${Math.round((1 - peor.pend / peor.total) * 100)}% contado de ${fmt(peor.total)} ubicaciones` : "ningún pasillo con pendientes";
+  $("m-pend").textContent = fmt(pend);
+  $("m-pend-t").textContent = total ? `${Math.round((1 - pend / total) * 100)}% contado (${fmt(total - pend)} de ${fmt(total)} en el plano)` : "no hay ubicaciones en el plano";
+  $("m-dif").textContent = fmt(colsDif);
+  $("m-dif-t").textContent = `según el umbral ±${Number($("umbral").value) || 0}% del resumen`;
+
+  // Plano
+  if (!todos.length) {
+    $("plano-in").innerHTML = `<div class="vacio">No hay ubicaciones con posición en ubicaciones_mapa</div>`;
+  } else {
+    let html = `<div class="eje"><span></span><div class="celdas" style="${tpl}">` +
+      Array.from({ length: ncol }, (_, i) => `<span>${(cMin + i) % 10 === 0 ? pad(cMin + i, 3) : ""}</span>`).join("") +
+      `</div><span class="res" style="font-size:10.5px;color:var(--gris-suave)">pend. / total</span></div>`;
+    for (const P of todos) {
+      const pct = P.total ? Math.round((1 - P.pend / P.total) * 100) + "% contado" : "fuera del inventario";
+      html += `<div class="fila" data-p="${esc(P.id)}"><div class="lbl" data-p="${esc(P.id)}">Pasillo ${esc(P.id)}<small>${pct}</small></div><div class="celdas" style="${tpl}">`;
+      for (let c = cMin; c <= cMax; c++) {
+        const us = P.cols[c];
+        html += us ? `<i class="sw s-${estadoCol(us)}" data-p="${esc(P.id)}" data-c="${c}"></i>` : `<i class="sw s-vacio"></i>`;
+      }
+      html += `</div><div class="res">${P.total ? `<b>${fmt(P.pend)}</b> / ${fmt(P.total)}` : "—"}</div></div>`;
+    }
+    $("plano-in").innerHTML = html;
+  }
+
+  // Ranking de pasillos
+  $("tb-pas").innerHTML = lista.length ? [...lista].sort((a, b) => b.pend - a.pend || a.id.localeCompare(b.id, "es", { numeric: true })).map(P => {
+    const ok = P.total - P.pend - P.dif, pct = Math.round((1 - P.pend / P.total) * 100);
+    const est = P.pend === 0 ? ["ok", "Terminado"] : P.pend === P.total ? ["pend", "Sin empezar"] : ["warn", "En curso"];
+    return `<tr data-p="${esc(P.id)}">
+      <td class="ubi">${esc(P.id)}</td><td class="r">${fmt(P.total)}</td><td class="r"><b>${fmt(P.pend)}</b></td>
+      <td class="r">${P.dif ? `<span class="tag ko">${P.dif}</span>` : "—"}</td>
+      <td class="r"><div class="mini"><span class="bar">
+        <i style="width:${ok / P.total * 100}%;background:var(--st-ok)"></i><i style="width:${P.dif / P.total * 100}%;background:var(--st-dif)"></i>
+      </span>${pct}%</div></td>
+      <td><span class="tag ${est[0]}">${est[1]}</span></td></tr>`;
+  }).join("") : `<tr><td colspan="6" class="vacio">Sin datos</td></tr>`;
+
+  // Sin posición
+  $("especiales").innerHTML = especiales.length ? especiales
+    .sort((a, b) => String(a.p ?? "~").localeCompare(String(b.p ?? "~"), "es", { numeric: true }) || a.u.localeCompare(b.u, "es", { numeric: true }))
+    .map(x => `<span class="chip" title="${ETQ[x.st]}${x.p ? " · pasillo " + esc(x.p) : ""}"><i class="sw s-${x.st}"></i>${esc(x.u)}</span>`).join("")
+    : `<div class="vacio" style="width:100%">Todas las ubicaciones tienen posición</div>`;
+
+  // Mantener la selección tras cada refresco
+  if (sel && modelo.pasillos[sel.p]?.cols[sel.c]) seleccionar(sel.p, sel.c);
+  else if (todos.length) irPasillo((lista.find(P => P.pend && P.pend < P.total && P.dif) || lista.find(P => P.pend) || lista[0] || todos[0]).id);
+}
+
+function seleccionar(p, c) {
+  sel = { p, c: +c };
+  document.querySelectorAll(".celdas .sw.on").forEach(e => e.classList.remove("on"));
+  document.querySelectorAll(".fila.sel, #tb-pas tr.sel").forEach(e => e.classList.remove("sel"));
+  document.querySelector(`.sw[data-p="${CSS.escape(p)}"][data-c="${c}"]`)?.classList.add("on");
+  document.querySelector(`.fila[data-p="${CSS.escape(p)}"]`)?.classList.add("sel");
+  document.querySelector(`#tb-pas tr[data-p="${CSS.escape(p)}"]`)?.classList.add("sel");
+  const us = modelo.pasillos[p].cols[c];
+  $("alz-tit").textContent = `Alzado · Pasillo ${p} · Profundidad ${pad(c, 3)}`;
+  const niveles = [...new Set(us.map(x => x.n ?? 0))].sort((a, b) => b - a);
+  const cnt = k => us.filter(x => x.st === k).length;
+  const detalle = x => x.st === "fuera" ? `<div class="d">Fuera del inventario</div>` : x.st === "pend" ? `<div class="d">Sin contar</div>` : x.lineas.map(d =>
+    `<div class="d ${esGrande(d) ? "ko" : ""}">${esc(d.articulo)}: ${fmt(d.stock_original)} → ${fmt(d.canti_invent)}${d.diferencia ? ` (${d.diferencia > 0 ? "+" : ""}${fmt(d.diferencia)})` : ""}</div>`).join("");
+  $("alzado").innerHTML = `
+    <div class="alzado-meta"><span><b>${us.length - cnt("fuera")}</b> del inventario</span><span><b>${us.length - cnt("pend") - cnt("fuera")}</b> contadas</span>
+      <span><b>${cnt("pend")}</b> pendientes</span><span><b>${cnt("dif")}</b> con diferencia</span></div>
+    <div class="rack">${niveles.map(n => `
+      <div class="nivel"><div class="n">${n ? "Altura " + n : "Sin altura"}</div><div class="huecos">${us.filter(x => (x.n ?? 0) === n)
+        .sort((a, b) => a.u.localeCompare(b.u, "es", { numeric: true })).map(x => `
+        <div class="hueco ${x.st}"><div class="c"><i class="sw s-${x.st}"></i>${esc(x.u)}</div>${detalle(x)}</div>`).join("")}
+      </div></div>`).join("")}
+    </div>`;
+}
+
+// Al elegir pasillo: la profundidad con diferencia más poblada; si no, la primera pendiente
+function irPasillo(p) {
+  const P = modelo.pasillos[p], cols = Object.keys(P.cols).map(Number).sort((a, b) => a - b);
+  const difs = cols.filter(c => estadoCol(P.cols[c]) === "dif").sort((a, b) => P.cols[b].length - P.cols[a].length);
+  seleccionar(p, difs[0] ?? cols.find(c => estadoCol(P.cols[c]) !== "ok") ?? cols[0]);
+}
+
+$("plano-in").addEventListener("click", e => {
+  const el = e.target.closest(".sw[data-c]");
+  if (el) return seleccionar(el.dataset.p, el.dataset.c);
+  const lbl = e.target.closest(".lbl");
+  if (lbl) irPasillo(lbl.dataset.p);
+});
+$("tb-pas").addEventListener("click", e => { const tr = e.target.closest("tr[data-p]"); if (tr) irPasillo(tr.dataset.p); });
+
+const tip = $("tip");
+$("plano-in").addEventListener("mousemove", e => {
+  const el = e.target.closest(".sw[data-c]");
+  if (!el) { tip.style.display = "none"; return; }
+  const us = modelo.pasillos[el.dataset.p].cols[el.dataset.c], st = estadoCol(us);
+  const cnt = k => us.filter(x => x.st === k).length;
+  tip.innerHTML = `<b>Pasillo ${esc(el.dataset.p)} · Profundidad ${pad(el.dataset.c, 3)}</b><br>
+    <div class="row"><i class="sw s-${st}"></i>${ETQ[st]}</div>
+    <div class="row">Del inventario<em>${us.length - cnt("fuera")}</em></div>
+    <div class="row">Contadas<em>${us.length - cnt("pend") - cnt("fuera")}</em></div>
+    <div class="row">Pendientes<em>${cnt("pend")}</em></div>
+    ${cnt("fuera") ? `<div class="row">Fuera del inventario<em>${cnt("fuera")}</em></div>` : ""}
+    ${cnt("dif") ? `<div class="row">Con gran diferencia<em>${cnt("dif")}</em></div>` : ""}`;
+  tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8) + "px";
+});
+$("plano-in").addEventListener("mouseleave", () => tip.style.display = "none");
+
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  $("plano").dataset.ver = b.dataset.ver;
+});
+
+/* ================= Navegación y carga ================= */
+
+function mostrarVista(v) {
+  vista = v === "mapa" ? "mapa" : "resumen";
+  $("v-resumen").hidden = vista !== "resumen";
+  $("v-mapa").hidden = vista !== "mapa";
+  $("tabs").hidden = vista !== "mapa";
+  document.querySelectorAll(".nav-item").forEach(a => a.classList.toggle("active", a.dataset.vista === vista));
+  $("titulo").textContent = vista === "mapa" ? "Mapa del almacén" : "Seguimiento del inventario";
+  $("subtitulo").textContent = vista === "mapa"
+    ? "Avance por pasillo y profundidad · pulsa una celda para ver su alzado"
+    : "Diferencias con el stock original y ubicaciones pendientes de contar";
+}
+addEventListener("hashchange", () => mostrarVista(location.hash.slice(1)));
+
+async function cargarPosiciones() {
+  const r = await fetch("api/mapa", { cache: "no-store" });
+  const j = await r.json().catch(() => ({ error: `respuesta no válida del servidor (HTTP ${r.status})` }));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  posiciones = {};
+  for (const m of j) {
+    const c = parseInt(m.profundidad, 10), n = parseInt(m.altura, 10);
+    posiciones[m.ubicacion] = { p: m.pasillo || null, c: isNaN(c) ? null : c, n: isNaN(n) ? null : n };
+  }
+}
+
+let cargando = false;
+async function cargar() {
+  if (cargando) return;   // si Oracle tarda más que el refresco, no se acumulan peticiones
+  cargando = true;
+  cuenta = refresco;
+  try {
+    const r = await fetch("api/datos", { cache: "no-store" });
+    const j = await r.json().catch(() => ({ error: `respuesta no válida del servidor (HTTP ${r.status})` }));
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    j.diferencias = j.diferencias.map(preparar);
+    datos = j; refresco = j.refresco || 30; cuenta = refresco;
+    let avisoMapa = "";
+    if (!posiciones) {
+      try { await cargarPosiciones(); }
+      catch (e) { avisoMapa = "No se pudo cargar el mapa: " + e.message + " (se reintentará)"; }
+    }
+    $("error").textContent = avisoMapa;
+    $("error").style.display = avisoMapa ? "block" : "none";
+    $("actualizado").textContent = j.actualizado.split(" ")[1] || j.actualizado;
+    $("f-empresa").textContent = j.filtros.empresa;
+    $("f-almacen").textContent = j.filtros.almacen;
+    $("f-zona").textContent = j.filtros.zona;
+    $("demo").hidden = !j.demo;
+    mostrarVista(location.hash.slice(1));
+    pintarKpis(); pintarDif(); pintarPend(); pintarMapa();
+  } catch (e) {
+    $("error").textContent = "Error al cargar datos: " + e.message + " (se reintentará)";
+    $("error").style.display = "block";
+  } finally {
+    cargando = false;
+  }
+}
+
+function csv(nombre, cab, filas) {
+  const txt = [cab, ...filas].map(f => f.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const a = Object.assign(document.createElement("a"), {
+    href: URL.createObjectURL(new Blob(["\ufeff" + txt], { type: "text/csv" })), download: nombre });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$("csv-dif").onclick = () => datos && csv("diferencias.csv",
+  ["Almacen", "Zona", "Ubicacion", "Articulo", "Stock original", "Inventario", "Diferencia", "Desviacion %"],
+  filasDif().map(d => [d.almacen, d.zona, d.ubicacion, d.articulo, d.stock_original, d.canti_invent, d.diferencia,
+                       isFinite(d.desv) ? d.desv.toFixed(2).replace(".", ",") : "sin stock previo"]));
+$("csv-pend").onclick = () => datos && csv("ubicaciones_pendientes.csv",
+  ["Empresa", "Almacen", "Zona", "Ubicacion", "Pasillo", "Profundidad", "Altura"],
+  datos.pendientes.map(p => { const pos = posiciones?.[p.numero_ubicacion] || {};
+    return [p.codigo_empresa, p.codigo_almacen, p.codigo_zona, p.numero_ubicacion, pos.p, pos.c, pos.n]; }));
+
+["umbral", "minuds"].forEach(id => $(id).addEventListener("input", () => { guardar(); if (datos) { pintarDif(); pintarMapa(); } }));
+$("buscar-dif").addEventListener("input", () => datos && pintarDif());
+$("btn-ubi").onclick = () => {
+  const panel = $("filtro-ubi");
+  panel.hidden = !panel.hidden;
+  $("btn-ubi").setAttribute("aria-expanded", String(!panel.hidden));
+};
+$("pas-chips").addEventListener("click", e => {
+  const b = e.target.closest("button[data-p]"); if (!b) return;
+  // Ciclo: todos → solo este → quitado → todos
+  const p = b.dataset.p, { pasillos, quitarPasillos } = filtroUbi;
+  if (pasillos.includes(p)) { pasillos.splice(pasillos.indexOf(p), 1); quitarPasillos.push(p); }
+  else if (quitarPasillos.includes(p)) quitarPasillos.splice(quitarPasillos.indexOf(p), 1);
+  else pasillos.push(p);
+  guardar(); datos && pintarDif();
+});
+["ubi-texto", "ubi-quitar"].forEach(id => $(id).addEventListener("input", () => {
+  filtroUbi.texto = $("ubi-texto").value;
+  filtroUbi.quitar = $("ubi-quitar").value;
+  reglasUbi = compilarReglas(filtroUbi.texto);
+  reglasQuitar = compilarReglas(filtroUbi.quitar);
+  guardar(); datos && pintarDif();
+}));
+// La × de cada fila añade esa ubicación a "Quitar estas ubicaciones"
+$("tb-dif").addEventListener("click", e => {
+  const b = e.target.closest("button.quitar"); if (!b) return;
+  const actual = filtroUbi.quitar.trim().replace(/[,;\s]+$/, "");
+  filtroUbi.quitar = (actual ? actual + ", " : "") + b.dataset.u;
+  compilarFiltroUbi();
+  guardar(); datos && pintarDif();
+});
+$("ubi-limpiar").onclick = () => {
+  filtroUbi = FILTRO_VACIO();
+  compilarFiltroUbi();
+  guardar(); datos && pintarDif();
+};
+$("buscar-pend").addEventListener("input", () => datos && pintarPend());
+$("refrescar").onclick = () => { if (cargando) return; posiciones = null; cargar(); };
+document.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+  orden = orden.k === th.dataset.k ? { k: orden.k, dir: orden.dir === "asc" ? "desc" : "asc" }
+                                   : { k: th.dataset.k, dir: th.classList.contains("r") ? "desc" : "asc" };
+  datos && pintarDif();
+});
+
+setInterval(() => { cuenta--; $("cuenta").textContent = Math.max(cuenta, 0); if (cuenta <= 0) cargar(); }, 1000);
+cargar();
+</script>
+</body>
+</html>

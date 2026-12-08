@@ -1,0 +1,24 @@
+# Servicio systemd del Panel de Inventario.
+# Lo instala deploy/instalar.sh (sustituye la ruta y el usuario); no hace falta copiarlo a mano.
+
+[Unit]
+Description=Panel de Inventario
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=panel
+WorkingDirectory=/opt/panel-inventario
+ExecStart=/opt/panel-inventario/.venv/bin/python app.py
+Restart=always
+RestartSec=10
+# Endurecimiento: solo puede escribir en su carpeta de registros
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+# "-": si la carpeta no existe no impide arrancar (el panel la crea al iniciar)
+ReadWritePaths=-/opt/panel-inventario/logs
+
+[Install]
+WantedBy=multi-user.target
